@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Ration - Order</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Body & background */
+    body.otherpage {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-image: url('img2.jpg'); /* updated background */
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      color: #333;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Semi-transparent overlay */
+    body.otherpage::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: fixed;
+      top: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 30px;
+      background: #4CAF50;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+      z-index: 1000;
+      border-radius: 0 0 12px 12px;
+    }
+    .navbar h1 {
+      margin: 0;
+      font-size: 24px;
+      color: white;
+    }
+    .navbar .nav-links {
+      display: flex;
+      gap: 15px;
+    }
+    .navbar .nav-links a {
+      color: white;
+      text-decoration: none;
+      font-weight: bold;
+      padding: 8px 12px;
+      border-radius: 6px;
+      transition: all 0.3s ease;
+    }
+    .navbar .nav-links a:hover {
+      background: #45a049;
+      transform: scale(1.05);
+    }
+
+    /* Container */
+    .container {
+      max-width: 650px;
+      margin: 100px auto 50px auto; /* leave space for navbar */
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+    }
+
+    h1 { text-align: center; color: #333; margin-bottom: 20px; }
+
+    form label {
+      display: flex;
+      align-items: center;
+      margin: 12px 0;
+      font-size: 16px;
+    }
+
+    form label img {
+      width: 30px;
+      height: 30px;
+      margin-right: 10px;
+    }
+
+    input[type=number] {
+      width: 60px;
+      padding: 6px;
+      margin-left: auto;
+      text-align: center;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin-top: 15px;
+      border: none;
+      background: #4CAF50;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    button:hover {
+      background: #45a049;
+      transform: scale(1.05);
+    }
+    button:disabled {
+      background: #999;
+      cursor: not-allowed;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #ccc;
+      text-align: center;
+    }
+    th { background: #4CAF50; color: white; }
+
+    .qty-btn {
+      padding: 4px 8px;
+      margin: 0 3px;
+      cursor: pointer;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      background: #f0f0f0;
+      transition: all 0.2s;
+    }
+    .qty-btn:hover { background: #ddd; }
+
+    .remove-btn {
+      background: red;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    .remove-btn:hover {
+      background: darkred;
+      transform: scale(1.05);
+    }
+
+    #cartTotal {
+      text-align: right;
+      margin-top: 10px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body class="otherpage">
+
+  <!-- Navbar -->
+  <div class="navbar">
+    <h1>Smart Ration</h1>
+    <div class="nav-links">
+      <a href="shop.html">Shop</a>
+      <a href="order.html">Orders</a>
+      <a href="receipt.html">Receipts</a>
+      <a href="shop-details.html">Shop Details</a>
+      <a href="login.html" onclick="localStorage.clear()">Logout</a>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="container">
+    <h1>Select Items</h1>
+    <form id="orderForm">
+      <label><img src="rice.jpg" alt="Rice"> Rice (₹25/kg): <input type="number" min="0" id="rice" value="0"></label>
+      <label><img src="sugar.jpg" alt="Sugar"> Sugar (₹40/kg): <input type="number" min="0" id="sugar" value="0"></label>
+      <label><img src="wheat.jpg" alt="Wheat"> Wheat (₹30/kg): <input type="number" min="0" id="wheat" value="0"></label>
+      <label><img src="oil.jpg" alt="Oil"> Oil (₹100/litre): <input type="number" min="0" id="oil" value="0"></label>
+      <button type="submit">Add to Cart</button>
+    </form>
+
+    <h1>Cart</h1>
+    <table id="cartTable">
+      <thead>
+        <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th>Action</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <h3 id="cartTotal">Total: ₹0</h3>
+    <button id="checkoutBtn" disabled>Checkout</button>
+  </div>
+
+  <script>
+    const prices = { rice: 25, sugar: 40, wheat: 30, oil: 100 };
+
+    function loadCart() {
+      return JSON.parse(localStorage.getItem('cart')) || {};
+    }
+
+    function saveCart(cart) {
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+    }
+
+    function renderCart() {
+      const cart = loadCart();
+      const tbody = document.querySelector('#cartTable tbody');
+      tbody.innerHTML = '';
+      let total = 0;
+
+      Object.keys(cart).forEach(item => {
+        const qty = cart[item];
+        const price = prices[item];
+        const itemTotal = qty * price;
+        total += itemTotal;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${item}</td>
+          <td>
+            <button class="qty-btn" onclick="changeQty('${item}', -1)">-</button>
+            ${qty}
+            <button class="qty-btn" onclick="changeQty('${item}', 1)">+</button>
+          </td>
+          <td>₹${price}</td>
+          <td>₹${itemTotal}</td>
+          <td><button class="remove-btn" onclick="removeItem('${item}')">Remove</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('cartTotal').textContent = `Total: ₹${total}`;
+      document.getElementById('checkoutBtn').disabled = total === 0;
+    }
+
+    function changeQty(item, delta) {
+      const cart = loadCart();
+      cart[item] = (cart[item] || 0) + delta;
+      if (cart[item] <= 0) delete cart[item];
+      saveCart(cart);
+    }
+
+    function removeItem(item) {
+      const cart = loadCart();
+      delete cart[item];
+      saveCart(cart);
+    }
+
+    document.getElementById('orderForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const cart = loadCart();
+      Object.keys(prices).forEach(item => {
+        const qty = parseInt(document.getElementById(item).value) || 0;
+        if (qty > 0) cart[item] = (cart[item] || 0) + qty;
+        document.getElementById(item).value = 0;
+      });
+      saveCart(cart);
+    });
+
+    document.getElementById('checkoutBtn').addEventListener('click', async () => {
+      const cart = loadCart();
+      const user = JSON.parse(localStorage.getItem('user'));
+      if (!user) return alert('Please login first');
+      if (!Object.keys(cart).length) return alert('Cart is empty');
+      if (!user.slot) return alert('Please book a slot before checkout');
+
+      const items = Object.keys(cart).map(i => ({ name: i, qty: cart[i], price: prices[i] }));
+      const total = items.reduce((sum, it) => sum + it.qty * it.price, 0);
+
+      const receiptData = {
+        userId: user.cardId,
+        userName: user.name,
+        shop: user.shop,
+        ward: user.ward,
+        slot: user.slot,
+        items,
+        total
+      };
+
+      try {
+        const res = await fetch('http://localhost:3000/api/receipts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(receiptData)
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert('✅ Checkout successful!');
+          localStorage.removeItem('cart');
+          window.location.href = 'receipt.html';
+        } else {
+          alert('⚠️ Error: ' + data.message);
+        }
+      } catch (err) {
+        console.error(err);
+        alert('Server error');
+      }
+    });
+
+    renderCart();
+  </script>
+</body>
+</html>

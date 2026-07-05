@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+  <title>Smart Ration - Receipts</title>
+  <style>
+    .dashboard-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    
+    .receipt-card {
+      background: var(--card-bg); padding: 20px; border-radius: 12px; margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-left: 5px solid var(--primary);
+      position: relative;
+    }
+    .receipt-card h3 { margin-top: 0; color: var(--primary); }
+    .status-badge { position: absolute; top: 20px; right: 20px; }
+    
+    .items-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    .items-table th, .items-table td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; }
+    .items-table th { background: rgba(46, 125, 50, 0.1); color: var(--primary); }
+    
+    .download-btn { margin-top: 15px; }
+  </style>
+</head>
+<body class="otherpage">
+
+  <div class="dashboard-container">
+    <div class="glass-card">
+      <h2 style="margin-top: 0; color: var(--primary);"><i class="fas fa-receipt"></i> Your Receipts</h2>
+      <p style="color: #666;">View your past orders and download receipts.</p>
+      
+      <div id="receiptContainer">
+        <!-- Fetched via API -->
+      </div>
+    </div>
+  </div>
+
+  <div class="navbar">
+    <a href="shop.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="order.html"><i class="fas fa-shopping-basket"></i> Order Items</a>
+    <a href="receipt.html" class="active"><i class="fas fa-receipt"></i> Receipts</a>
+    <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function loadReceipts() {
+      try {
+        const res = await fetch('http://localhost:3000/api/customer/orders', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        const container = document.getElementById('receiptContainer');
+        container.innerHTML = '';
+        
+        if (data.success && data.orders.length > 0) {
+          data.orders.forEach(order => {
+            let itemsHtml = '';
+            order.orderItems.forEach(item => {
+              itemsHtml += `
+                <tr>
+                  <td>${item.product.name}</td>
+                  <td>${item.quantity}</td>
+                  <td>₹${item.price}</td>
+                  <td>₹${item.price * item.quantity}</td>
+                </tr>
+              `;
+            });
+
+            const statusClass = order.paymentStatus === 'PAID' ? 'badge-success' : 'badge-warning';
+
+            container.innerHTML += `
+              <div class="receipt-card" id="receipt-${order.receiptNum}">
+                <div class="status-badge badge ${statusClass}">${order.paymentStatus}</div>
+                <h3>Receipt: ${order.receiptNum}</h3>
+                <p><b>Date:</b> ${new Date(order.createdAt).toLocaleString()}</p>
+                <table class="items-table">
+                  <thead>
+                    <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+                  </thead>
+                  <tbody>${itemsHtml}</tbody>
+                </table>
+                <h3 style="text-align: right; margin-top: 15px;">Total: ₹${order.totalAmount}</h3>
+                ${order.paymentStatus === 'PAID' ? `<button class="download-btn" onclick="downloadReceipt('${order.receiptNum}')"><i class="fas fa-file-pdf"></i> Download PDF</button>` : ''}
+              </div>
+            `;
+          });
+        } else {
+          container.innerHTML = '<p>You have no past orders.</p>';
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function downloadReceipt(receiptNum) {
+      const element = document.getElementById(`receipt-${receiptNum}`);
+      // Clone element to remove the download button from PDF
+      const clone = element.cloneNode(true);
+      clone.querySelector('.download-btn').remove();
+      
+      html2pdf().set({
+        margin: 10,
+        filename: `${receiptNum}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      }).from(clone).save();
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    loadReceipts();
+  </script>
+</body>
+</html>

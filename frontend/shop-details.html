@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>Smart Ration - Shop Details</title>
+  <style>
+    .dashboard-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    
+    .shop-info-card {
+      background: var(--card-bg); padding: 30px; border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-top: 5px solid var(--primary);
+      text-align: center;
+    }
+    .shop-info-card i.main-icon {
+      font-size: 60px; color: var(--secondary); margin-bottom: 15px;
+    }
+    .shop-info-card h2 { margin: 0 0 10px 0; color: var(--primary); }
+    .shop-info-card p { color: #555; font-size: 16px; margin: 5px 0; }
+    
+    .map-container {
+      margin-top: 20px;
+      height: 300px;
+      background: #e0e0e0;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #777; font-size: 18px;
+    }
+  </style>
+</head>
+<body class="otherpage">
+
+  <div class="dashboard-container">
+    <div class="glass-card">
+      <div class="shop-info-card">
+        <i class="fas fa-store main-icon"></i>
+        <h2 id="shopName">Loading Shop...</h2>
+        <p><i class="fas fa-map-marker-alt"></i> <b>Location:</b> <span id="shopLocation">Central District</span></p>
+        <p><i class="fas fa-clock"></i> <b>Timings:</b> 09:00 AM - 05:00 PM (Mon-Sat)</p>
+        <p><i class="fas fa-phone"></i> <b>Contact:</b> +91 1800-425-1234</p>
+        
+        <div class="map-container">
+          <i class="fas fa-map-marked-alt" style="margin-right:10px;"></i> Map Preview (Simulated)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="navbar">
+    <a href="shop.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="order.html"><i class="fas fa-shopping-basket"></i> Order Items</a>
+    <a href="receipt.html"><i class="fas fa-receipt"></i> Receipts</a>
+    <a href="shop-details.html" class="active"><i class="fas fa-store"></i> Shop Details</a>
+    <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function loadShopDetails() {
+      try {
+        const res = await fetch('http://localhost:3000/api/customer/profile', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          document.getElementById('shopName').textContent = data.customer.shopAssigned || 'Unassigned Shop';
+          document.getElementById('shopLocation').textContent = 'Ward ' + data.customer.ward;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    loadShopDetails();
+  </script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Ration - Shop Items</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .dashboard-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    
+    .product-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;
+    }
+    
+    .product-item {
+      background: white; border: 1px solid #ddd; padding: 15px; border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .product-item h4 { margin: 0 0 5px 0; color: var(--primary); }
+    .product-item p { margin: 0; color: #555; font-size: 14px; }
+    
+    .qty-control {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .qty-control input {
+      width: 60px; text-align: center; margin: 0; padding: 5px; border-radius: 6px;
+    }
+    
+    .cart-summary {
+      background: var(--card-bg); padding: 20px; border-radius: 12px; margin-top: 30px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .cart-summary h3 { margin-top: 0; color: var(--primary); }
+  </style>
+</head>
+<body class="otherpage">
+
+  <div class="dashboard-container">
+    <div class="glass-card">
+      <h2 style="margin-top: 0; color: var(--primary);">Place Your Order</h2>
+      <p style="color: #666; margin-bottom: 20px;">Select the items you wish to purchase for this month.</p>
+
+      <div class="product-list" id="productsContainer">
+        <!-- Products injected here -->
+      </div>
+
+      <div class="cart-summary">
+        <h3>Order Summary</h3>
+        <p>Total Items: <span id="totalItems">0</span> kg</p>
+        <h2 style="color: var(--secondary);">Total Amount: ₹<span id="totalAmount">0</span></h2>
+        <button id="placeOrderBtn" class="success" style="margin-top: 15px;"><i class="fas fa-shopping-cart"></i> Place Order</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="navbar">
+    <a href="shop.html"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="order.html" class="active"><i class="fas fa-shopping-basket"></i> Order Items</a>
+    <a href="receipt.html"><i class="fas fa-receipt"></i> Receipts</a>
+    <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    let allProducts = [];
+
+    async function loadProducts() {
+      try {
+        const res = await fetch('http://localhost:3000/api/public/products');
+        const data = await res.json();
+        
+        if (data.success) {
+          allProducts = data.products;
+          const container = document.getElementById('productsContainer');
+          container.innerHTML = '';
+          
+          allProducts.forEach(product => {
+            const maxAllowed = Math.min(product.stock, product.limitPerUser);
+            
+            container.innerHTML += `
+              <div class="product-item">
+                <div>
+                  <h4>${product.name}</h4>
+                  <p>₹${product.price} / kg</p>
+                  <p style="font-size: 12px; color: #888;">Limit: ${product.limitPerUser} kg/month</p>
+                </div>
+                <div class="qty-control">
+                  <input type="number" class="product-qty" data-id="${product.id}" data-price="${product.price}" value="0" min="0" max="${maxAllowed}">
+                </div>
+              </div>
+            `;
+          });
+
+          // Add event listeners to calculate totals
+          document.querySelectorAll('.product-qty').forEach(input => {
+            input.addEventListener('input', calculateTotal);
+          });
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function calculateTotal() {
+      let totalQty = 0;
+      let totalAmt = 0;
+      
+      document.querySelectorAll('.product-qty').forEach(input => {
+        const qty = parseInt(input.value) || 0;
+        const price = parseFloat(input.getAttribute('data-price'));
+        totalQty += qty;
+        totalAmt += (qty * price);
+      });
+
+      document.getElementById('totalItems').textContent = totalQty;
+      document.getElementById('totalAmount').textContent = totalAmt;
+      
+      const btn = document.getElementById('placeOrderBtn');
+      btn.disabled = totalQty === 0;
+    }
+
+    document.getElementById('placeOrderBtn').addEventListener('click', async () => {
+      const items = [];
+      document.querySelectorAll('.product-qty').forEach(input => {
+        const qty = parseInt(input.value) || 0;
+        if (qty > 0) {
+          items.push({
+            productId: parseInt(input.getAttribute('data-id')),
+            quantity: qty,
+            price: parseFloat(input.getAttribute('data-price'))
+          });
+        }
+      });
+
+      if (items.length === 0) return Swal.fire('Warning', 'No items selected', 'warning');
+
+      try {
+        const res = await fetch('http://localhost:3000/api/customer/place-order', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` 
+          },
+          body: JSON.stringify({ items })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          Swal.fire('Success', 'Order Placed successfully! Proceed to the shop for payment and pickup.', 'success')
+          .then(() => {
+            window.location.href = 'shop.html';
+          });
+        } else {
+          Swal.fire('Error', data.message, 'error');
+        }
+      } catch (err) {
+        Swal.fire('Error', 'Server connection failed', 'error');
+      }
+    });
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>

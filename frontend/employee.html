@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Ration - Employee Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .dashboard-container { max-width: 1100px; margin: 40px auto; padding: 0 20px; }
+    
+    .panel {
+      background: var(--card-bg); padding: 25px; border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 40px;
+    }
+    
+    .panel h2 { margin-top: 0; color: var(--primary); border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 15px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: rgba(46, 125, 50, 0.1); color: var(--primary); font-weight: bold; }
+    
+    .order-card {
+      background: var(--bg-color); padding: 20px; border-radius: 12px; margin-bottom: 20px;
+      border: 1px solid #ddd; border-left: 5px solid var(--primary);
+    }
+    .order-card h3 { margin-top: 0; color: var(--primary); }
+    .order-items { margin: 15px 0; border-top: 1px solid #eee; padding-top: 10px; }
+    .order-item { display: flex; justify-content: space-between; margin-bottom: 5px; }
+
+    /* Scan Box fallback */
+    .search-box {
+      display: flex; gap: 10px; margin-bottom: 20px;
+    }
+    .search-box input { margin: 0; max-width: 300px; }
+    .search-box button { width: auto; white-space: nowrap; }
+    
+  </style>
+</head>
+<body class="otherpage">
+
+  <div class="navbar">
+    <h1><i class="fas fa-cash-register"></i> Employee POS</h1>
+    <div>
+      <span id="empName" style="margin-right: 20px; font-weight: bold;"></span>
+      <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+  </div>
+
+  <div class="dashboard-container">
+
+    <!-- Manual Scan Option -->
+    <div class="panel">
+      <h2><i class="fas fa-search"></i> Manual Scan (Optional)</h2>
+      <p style="color: #666; margin-bottom: 15px;">You can scan a Smart Card to quickly jump to a customer's specific pending order.</p>
+      <div class="search-box">
+        <input type="text" id="smartCardInput" placeholder="Enter Smart Card ID">
+        <button id="verifyBtn"><i class="fas fa-search"></i> Find Order</button>
+      </div>
+      <div id="manualOrderResult"></div>
+    </div>
+
+    <!-- Shop Customers List -->
+    <div class="panel">
+      <h2><i class="fas fa-users"></i> Registered Customers in Your Shop</h2>
+      <table id="customersTable">
+        <thead>
+          <tr>
+            <th>Smart Card ID</th>
+            <th>Name</th>
+            <th>Ward</th>
+            <th>Quota Remaining</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Populated via API -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Shop Pending Orders Feed -->
+    <div class="panel">
+      <h2><i class="fas fa-list-alt"></i> Live Pending Orders Feed</h2>
+      <p style="color: #666;">All unprocessed orders from customers belonging to your assigned shop.</p>
+      <div id="ordersContainer">
+        <!-- Populated via API -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const employeeData = JSON.parse(localStorage.getItem('employee'));
+    if (!token || !employeeData) window.location.href = 'login.html';
+    
+    document.getElementById('empName').textContent = employeeData.username + ' (' + employeeData.details.shopAssigned + ')';
+
+    async function loadCustomers() {
+      try {
+        const res = await fetch('http://localhost:3000/api/employee/customers', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          const tbody = document.querySelector('#customersTable tbody');
+          tbody.innerHTML = '';
+          data.customers.forEach(c => {
+            let statusText = 'Full Quota Available';
+            let badgeClass = 'badge-success';
+
+            if (c.remainingQuota === 0) {
+              statusText = 'Quota Exhausted';
+              badgeClass = 'badge-danger';
+            } else if (c.remainingQuota < c.monthlyQuota) {
+              statusText = 'Partially Bought';
+              badgeClass = 'badge-warning';
+            }
+
+            tbody.innerHTML += `
+              <tr>
+                <td><strong>${c.user.username}</strong></td>
+                <td>${c.name}</td>
+                <td>${c.ward}</td>
+                <td>${c.remainingQuota} / ${c.monthlyQuota} kg</td>
+                <td><span class="badge ${badgeClass}">${statusText}</span></td>
+              </tr>
+            `;
+          });
+        }
+      } catch (err) { console.error(err); }
+    }
+
+    async function loadShopOrders() {
+      try {
+        const res = await fetch('http://localhost:3000/api/employee/shop-orders', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        const container = document.getElementById('ordersContainer');
+        
+        if (data.success && data.orders.length > 0) {
+          renderOrders(data.orders, container);
+        } else {
+          container.innerHTML = '<p>No pending orders right now.</p>';
+        }
+      } catch (err) { console.error(err); }
+    }
+
+    function renderOrders(orders, container) {
+      container.innerHTML = '';
+      orders.forEach(order => {
+        let itemsHtml = '';
+        let totalItems = 0;
+        
+        order.orderItems.forEach(item => {
+          itemsHtml += `<div class="order-item"><span>${item.product.name} (x${item.quantity})</span> <span>₹${item.price * item.quantity}</span></div>`;
+          totalItems += item.quantity;
+        });
+
+        const customer = order.user.customer;
+        const warning = totalItems > customer.remainingQuota 
+          ? `<p style="color:red; font-weight:bold;"><i class="fas fa-exclamation-triangle"></i> Order exceeds remaining quota!</p>` 
+          : '';
+
+        container.innerHTML += `
+          <div class="order-card">
+            <h3>Receipt: ${order.receiptNum}</h3>
+            <p><b>Customer:</b> ${customer.name} (ID: ${order.user.username})</p>
+            <p><b>Date:</b> ${new Date(order.createdAt).toLocaleString()}</p>
+            <div class="order-items">${itemsHtml}</div>
+            <h3 style="text-align: right; margin-bottom: 5px;">Total: ₹${order.totalAmount}</h3>
+            ${warning}
+            <button onclick="approveOrder(${order.id})" class="success" style="margin-top: 10px;" ${totalItems > customer.remainingQuota ? 'disabled' : ''}>
+              <i class="fas fa-check-circle"></i> Approve & Process Payment
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    // Manual Scan Option
+    document.getElementById('verifyBtn').addEventListener('click', async () => {
+      const cardId = document.getElementById('smartCardInput').value.trim();
+      if (!cardId) return Swal.fire('Error', 'Enter Smart Card ID', 'error');
+
+      try {
+        const res = await fetch(`http://localhost:3000/api/employee/pending-orders/${cardId}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        const container = document.getElementById('manualOrderResult');
+        if (data.success && data.orders.length > 0) {
+          // Temporarily attach user data to the order object for the renderOrders function to work correctly
+          // In a real scenario we'd fetch the user's details as well or use the ones returned by the API
+          // Since getPendingOrders doesn't include user details currently, we just fallback gracefully
+          
+          let html = `<hr><h4>Pending Orders for ${cardId}</h4>`;
+          data.orders.forEach(order => {
+             html += `<div style="padding: 10px; border:1px solid #ccc; margin-bottom:10px;">
+                <b>Receipt:</b> ${order.receiptNum} | <b>Total:</b> ₹${order.totalAmount}
+                <br><button onclick="approveOrder(${order.id})" class="success" style="margin-top:5px; padding: 5px 10px;">Approve</button>
+             </div>`;
+          });
+          container.innerHTML = html;
+        } else {
+          container.innerHTML = `<p style="color:red;">No pending orders found for ${cardId}.</p>`;
+        }
+      } catch (err) { Swal.fire('Error', 'Server connection failed', 'error'); }
+    });
+
+    window.approveOrder = async (orderId) => {
+      try {
+        const res = await fetch('http://localhost:3000/api/employee/process-order', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` 
+          },
+          body: JSON.stringify({ orderId })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          Swal.fire('Success', 'Order Approved and Processed successfully!', 'success')
+          .then(() => {
+            document.getElementById('smartCardInput').value = '';
+            document.getElementById('manualOrderResult').innerHTML = '';
+            loadShopOrders();
+            loadCustomers();
+          });
+        } else Swal.fire('Error', data.message, 'error');
+      } catch(err) { Swal.fire('Error', 'Server connection failed', 'error'); }
+    };
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    loadCustomers();
+    loadShopOrders();
+  </script>
+</body>
+</html>

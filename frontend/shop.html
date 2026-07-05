@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Ration - Customer Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .dashboard-container {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+      padding-bottom: 80px;
+    }
+    .profile-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .profile-header h1 {
+      margin: 0;
+      color: var(--primary);
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+    .info-box {
+      background: rgba(255, 255, 255, 0.8);
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      border: 1px solid rgba(46, 125, 50, 0.2);
+    }
+    .info-box i {
+      font-size: 24px;
+      color: var(--secondary);
+      margin-bottom: 10px;
+    }
+    .info-box h3 {
+      margin: 0 0 5px 0;
+      font-size: 14px;
+      color: #666;
+    }
+    .info-box p {
+      margin: 0;
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--text-dark);
+    }
+    .slot-section {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body class="otherpage">
+
+  <div class="dashboard-container">
+    <div class="glass-card">
+      <div class="profile-header">
+        <h1>Welcome, <span id="customerName">Loading...</span></h1>
+        <span class="badge badge-success"><i class="fas fa-check-circle"></i> Active</span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-box">
+          <i class="fas fa-id-card"></i>
+          <h3>Smart Card ID</h3>
+          <p id="cardId">---</p>
+        </div>
+        <div class="info-box">
+          <i class="fas fa-store"></i>
+          <h3>Assigned Shop</h3>
+          <p id="shopAssigned">---</p>
+        </div>
+        <div class="info-box">
+          <i class="fas fa-weight"></i>
+          <h3>Remaining Quota</h3>
+          <p id="quota">--- kg</p>
+        </div>
+      </div>
+
+      <div class="slot-section">
+        <div id="activeTokenDisplay" class="hidden" style="background: rgba(56, 142, 60, 0.1); border-left: 4px solid var(--success); padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+          <h3 style="margin:0 0 5px; color: var(--success);">Active Token: <span id="tokenString"></span></h3>
+          <p style="margin:0;">Please visit the shop at the scheduled time to pick up your items.</p>
+        </div>
+
+        <i class="fas fa-calendar-check main-icon"></i>
+        <h2>Book Your Time Slot</h2>
+        <p style="color: #666; margin-bottom: 20px;">Select a date and time to visit the shop and avoid waiting in lines.</p>
+        
+        <div id="bookingWindowAlert" style="background: rgba(46, 125, 50, 0.1); border-left: 4px solid var(--primary); padding: 10px; margin-bottom: 20px; text-align: left; font-size: 14px; color: #333;">
+          <!-- Populated dynamically -->
+        </div>
+
+        <form id="bookSlotForm">
+          <label style="display:block; text-align:left; margin-bottom: 5px; font-weight: bold; color: #555;">Select Date</label>
+          <input type="date" id="slotDate" required min="" max="" style="width:100%; box-sizing: border-box; margin-bottom: 15px; padding: 8px;">
+          
+          <label style="display:block; text-align:left; margin-bottom: 5px; font-weight: bold; color: #555;">Select Time</label>
+          <select id="bookTime" style="width:100%; padding: 8px;">
+            <option value="09:00 AM">09:00 AM - 10:00 AM</option>
+            <option value="10:00 AM">10:00 AM - 11:00 AM</option>
+            <option value="11:00 AM">11:00 AM - 12:00 PM</option>
+            <option value="02:00 PM">02:00 PM - 03:00 PM</option>
+            <option value="03:00 PM">03:00 PM - 04:00 PM</option>
+          </select>
+          <button type="submit" id="bookBtn" style="margin-top: 15px; width: 100%;"><i class="fas fa-ticket-alt"></i> Generate Token</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="navbar">
+    <a href="shop.html" class="active"><i class="fas fa-home"></i> Dashboard</a>
+    <a href="order.html"><i class="fas fa-shopping-basket"></i> Orders</a>
+    <a href="receipt.html"><i class="fas fa-receipt"></i> Receipts</a>
+    <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) {
+      window.location.href = 'login.html';
+    }
+
+    async function loadProfile() {
+      try {
+        const res = await fetch('http://localhost:3000/api/customer/profile', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          const profile = data.customer;
+          document.getElementById('customerName').textContent = profile.name;
+          document.getElementById('cardId').textContent = profile.user.username;
+          document.getElementById('shopAssigned').textContent = profile.shopAssigned;
+          document.getElementById('quota').textContent = profile.remainingQuota;
+
+          // Handle Booking Window
+          const windowText = `<b>Your Assigned Booking Window:</b> ${profile.permittedDays.start}${getOrdinal(profile.permittedDays.start)} to ${profile.permittedDays.end}${getOrdinal(profile.permittedDays.end)} of the month.`;
+          document.getElementById('bookingWindowAlert').innerHTML = windowText;
+
+          // Restrict Date Picker dynamically
+          const today = new Date();
+          const year = today.getFullYear();
+          const month = String(today.getMonth() + 1).padStart(2, '0');
+          const minDate = `${year}-${month}-${String(profile.permittedDays.start).padStart(2, '0')}`;
+          const maxDate = `${year}-${month}-${String(profile.permittedDays.end).padStart(2, '0')}`;
+          
+          document.getElementById('slotDate').setAttribute('min', minDate);
+          document.getElementById('slotDate').setAttribute('max', maxDate);
+
+          if (profile.activeToken) {
+            document.getElementById('activeTokenDisplay').classList.remove('hidden');
+            document.getElementById('bookSlotForm').classList.add('hidden');
+            const tokenParts = profile.activeToken.split('|');
+            document.getElementById('tokenString').textContent = `${tokenParts[0]} for ${tokenParts[1]} at ${tokenParts[2]}`;
+          }
+        } else {
+          Swal.fire('Error', data.message, 'error');
+          if (res.status === 401 || res.status === 403) logout();
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function getOrdinal(n) {
+      const s = ["th", "st", "nd", "rd"];
+      const v = n % 100;
+      return s[(v - 20) % 10] || s[v] || s[0];
+    }
+
+    document.getElementById('bookSlotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const date = document.getElementById('slotDate').value;
+      const time = document.getElementById('bookTime').value;
+
+      try {
+        const res = await fetch('http://localhost:3000/api/customer/book-slot', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` 
+          },
+          body: JSON.stringify({ date, time })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          Swal.fire('Success', `Token generated: ${data.token}`, 'success').then(() => {
+            window.location.href = 'order.html'; // Redirect to product details
+          });
+        } else {
+          Swal.fire('Error', data.message, 'error');
+        }
+      } catch (err) {
+        Swal.fire('Error', 'Server connection failed', 'error');
+      }
+    });
+
+    // Set min date to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('bookDate').setAttribute('min', today);
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>

@@ -32,7 +32,7 @@ Smart Ration is a web application prototype for managing ration-shop products, c
    npm install
    ```
 
-3. Create `backend/.env` with your local database connection and a private signing secret:
+3. Copy `backend/.env.example` to `backend/.env` and set your local database connection and a private signing secret:
 
    ```dotenv
    DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/smart_ration"
